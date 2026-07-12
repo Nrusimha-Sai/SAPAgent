@@ -1,0 +1,30 @@
+# Core Framework
+fastapi==0.115.12
+uvicorn[standard]==0.34.3
+pydantic==2.11.4
+pydantic-settings==2.9.1
+
+# HTTP Client
+httpx==0.28.1
+
+# Data Processing & Analytics
+polars==1.30.0
+
+# LLM (OpenAI SDK only — no LangChain, no LangGraph)
+openai==1.82.0
+
+# XML Parsing (SAP $metadata)
+lxml==5.4.0
+
+# Logging
+structlog==25.4.0
+loguru==0.7.3
+
+# Development & Testing
+pytest==8.4.1
+pytest-asyncio==1.0.0
+pytest-cov==6.2.1
+ruff==0.11.13
+
+# YAML (capability overrides config)
+pyyaml==6.0.2

@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+@theme {
+  --color-sap-dark: #0f172a; /* Slate 900 */
+  --color-sap-card: #1e293b; /* Slate 800 */
+  --color-sap-accent: #0ea5e9; /* Sky 500 / Cyan */
+  --color-sap-accent-hover: #0284c7; /* Sky 600 */
+  --color-sap-text: #f8fafc; /* Slate 50 */
+  --color-sap-text-muted: #94a3b8; /* Slate 400 */
+  --color-sap-border: #334155; /* Slate 700 */
+  --color-sap-success: #22c55e;
+  --color-sap-warning: #f59e0b;
+  --color-sap-danger: #ef4444;
+}
+
+body {
+  @apply bg-sap-dark text-sap-text font-sans antialiased;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  @apply bg-sap-dark;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-sap-border rounded-full;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-sap-text-muted;
+}
