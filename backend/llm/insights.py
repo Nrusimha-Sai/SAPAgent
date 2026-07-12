@@ -31,7 +31,7 @@ class InsightGenerator:
         analytical_results: dict[str, Any],
         operation: str = "",
         query: str = "",
-    ) -> str:
+    ) -> tuple[str, bool]:
         """Generate a professional business response.
 
         Args:
@@ -40,10 +40,10 @@ class InsightGenerator:
             query: Original user query.
 
         Returns:
-            Professional natural language response.
+            Tuple of (Professional natural language response, is_fallback boolean).
         """
         if not self._llm.is_available:
-            return self._format_fallback(analytical_results)
+            return self._format_fallback(analytical_results), True
 
         try:
             system_prompt, user_message = build_response_prompt(
@@ -57,40 +57,54 @@ class InsightGenerator:
             )
 
             logger.info("Business insight generated", length=len(response))
-            return response
+            return response, False
 
         except Exception as e:
             logger.error("Insight generation failed", error=str(e))
-            return self._format_fallback(analytical_results)
+            return self._format_fallback(analytical_results), True
 
     def _format_fallback(self, results: dict[str, Any]) -> str:
-        """Fallback formatting when LLM is unavailable.
-
-        Args:
-            results: Analytical results dict.
-
-        Returns:
-            Basic formatted summary.
-        """
+        """Fallback formatting when LLM is unavailable."""
         parts: list[str] = []
+
+        operation = results.get("operation", "").replace("_", " ").title()
+        if operation:
+            parts.append(f"Operation: {operation}")
 
         if "metric" in results:
             parts.append(f"Metric: {results['metric']}")
+            
         if "value" in results:
+            val_str = str(results['value'])
             if "currency" in results:
-                parts.append(f"Value: {results['value']} {results['currency']}")
-            else:
-                parts.append(f"Value: {results['value']}")
+                val_str += f" {results['currency']}"
+            parts.append(f"Value: {val_str}")
+            
         if "period" in results:
             parts.append(f"Period: {results['period']}")
+            
         if "growth" in results:
             parts.append(f"Growth: {results['growth']}%")
-        if "top_items" in results and isinstance(results["top_items"], list):
-            top = results["top_items"][:5]
-            parts.append("Top items: " + ", ".join(str(i) for i in top))
+            
+        if "items" in results and isinstance(results["items"], list) and results["items"]:
+            top = results["items"][:5]
+            item_strs = []
+            for item in top:
+                dim_val = item.get(results.get("dimension")) if results.get("dimension") else None
+                meas_val = item.get(results.get("metric")) if results.get("metric") else None
+                
+                if dim_val is not None and meas_val is not None:
+                    item_strs.append(f"{dim_val} ({meas_val})")
+                else:
+                    item_strs.append(str(item))
+            
+            parts.append(f"Top results: {', '.join(item_strs)}")
+            
+            if "total" in results and results["total"]:
+                parts.append(f"Total: {results['total']}")
 
         if not parts:
             import json
             return f"Analysis results: {json.dumps(results, default=str)}"
 
-        return ". ".join(parts) + "."
+        return " | ".join(parts)

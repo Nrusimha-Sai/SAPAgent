@@ -129,41 +129,32 @@ class LLMClient:
         if response_format:
             kwargs["response_format"] = response_format
 
-        max_attempts = self._settings.retry_count + 1
-        for attempt in range(max_attempts):
-            try:
-                response = await self._client.chat.completions.create(**kwargs)
+        try:
+            response = await self._client.chat.completions.create(**kwargs)
 
-                # Track tokens
-                if response.usage:
-                    self._total_tokens_used += response.usage.total_tokens
-                    logger.debug(
-                        "LLM tokens used",
-                        prompt=response.usage.prompt_tokens,
-                        completion=response.usage.completion_tokens,
-                        total=response.usage.total_tokens,
-                    )
+            # Track tokens
+            if response.usage:
+                self._total_tokens_used += response.usage.total_tokens
+                logger.debug(
+                    "LLM tokens used",
+                    prompt=response.usage.prompt_tokens,
+                    completion=response.usage.completion_tokens,
+                    total=response.usage.total_tokens,
+                )
 
-                content = response.choices[0].message.content
-                if content is None:
-                    raise LLMResponseError("LLM returned empty response")
+            content = response.choices[0].message.content
+            if content is None:
+                raise LLMResponseError("LLM returned empty response")
 
-                return content.strip()
+            return content.strip()
 
-            except (openai.RateLimitError, openai.APIError) as e:
-                is_rate_limit = isinstance(e, openai.RateLimitError) or (hasattr(e, "status_code") and e.status_code == 429)
-                if is_rate_limit and attempt < max_attempts - 1:
-                    logger.warning(f"LLM rate limit hit. Retrying in 16s... (Attempt {attempt + 1}/{max_attempts})")
-                    await asyncio.sleep(16)
-                    continue
-                if isinstance(e, openai.RateLimitError):
-                    raise LLMRateLimitError(f"LLM rate limit exceeded: {e}") from e
-                raise LLMResponseError(f"LLM API error: {e}") from e
-            except openai.APIConnectionError as e:
-                if attempt < max_attempts - 1:
-                    await asyncio.sleep(2)
-                    continue
-                raise LLMConnectionError(f"LLM API connection error: {e}") from e
+        except (openai.RateLimitError, openai.APIError) as e:
+            is_rate_limit = isinstance(e, openai.RateLimitError) or (hasattr(e, "status_code") and e.status_code == 429)
+            if is_rate_limit:
+                raise LLMRateLimitError(f"LLM rate limit exceeded: {e}") from e
+            raise LLMResponseError(f"LLM API error: {e}") from e
+        except openai.APIConnectionError as e:
+            raise LLMConnectionError(f"LLM API connection error: {e}") from e
 
     async def chat_json(
         self,
@@ -238,37 +229,30 @@ class LLMClient:
             "response_format": response_model,
         }
 
-        max_attempts = self._settings.retry_count + 1
-        for attempt in range(max_attempts):
-            try:
-                response = await self._client.beta.chat.completions.parse(**kwargs)
-                
-                if response.usage:
-                    self._total_tokens_used += response.usage.total_tokens
-                    logger.debug(
-                        "LLM tokens used (structured)",
-                        prompt=response.usage.prompt_tokens,
-                        completion=response.usage.completion_tokens,
-                        total=response.usage.total_tokens,
-                    )
-                
-                parsed = response.choices[0].message.parsed
-                if not parsed:
-                    raise LLMResponseError("LLM returned empty structured response")
-                return parsed
-                
-            except (openai.RateLimitError, openai.APIError) as e:
-                is_rate_limit = isinstance(e, openai.RateLimitError) or (hasattr(e, "status_code") and e.status_code == 429)
-                if is_rate_limit and attempt < max_attempts - 1:
-                    logger.warning(f"LLM rate limit hit. Retrying in 16s... (Attempt {attempt + 1}/{max_attempts})")
-                    await asyncio.sleep(16)
-                    continue
+        try:
+            response = await self._client.beta.chat.completions.parse(**kwargs)
+            
+            if response.usage:
+                self._total_tokens_used += response.usage.total_tokens
+                logger.debug(
+                    "LLM tokens used (structured)",
+                    prompt=response.usage.prompt_tokens,
+                    completion=response.usage.completion_tokens,
+                    total=response.usage.total_tokens,
+                )
+            
+            parsed = response.choices[0].message.parsed
+            if not parsed:
+                raise LLMResponseError("LLM returned empty structured response")
+            return parsed
+            
+        except (openai.RateLimitError, openai.APIError) as e:
+            is_rate_limit = isinstance(e, openai.RateLimitError) or (hasattr(e, "status_code") and e.status_code == 429)
+            if is_rate_limit:
                 raise LLMResponseError(f"LLM API/RateLimit error: {e}") from e
-            except openai.APIConnectionError as e:
-                if attempt < max_attempts - 1:
-                    await asyncio.sleep(2)
-                    continue
-                raise LLMConnectionError(f"LLM API connection error: {e}") from e
-            except Exception as e:
-                raise LLMResponseError(f"LLM structured parse error: {e}") from e
+            raise LLMResponseError(f"LLM API/RateLimit error: {e}") from e
+        except openai.APIConnectionError as e:
+            raise LLMConnectionError(f"LLM API connection error: {e}") from e
+        except Exception as e:
+            raise LLMResponseError(f"LLM structured parse error: {e}") from e
 

@@ -131,7 +131,7 @@ class AgentOrchestrator:
             )
 
             # 7. Generate insight (LLM)
-            insight_text = await self._insight_generator.generate(
+            insight_text, is_fallback = await self._insight_generator.generate(
                 analytical_results=analytical_results,
                 operation=intent.operation,
                 query=query,
@@ -160,6 +160,7 @@ class AgentOrchestrator:
                         "measure": query_plan.measure_field,
                         "dimension": query_plan.dimension_field,
                         "period": intent.period,
+                        "llm_fallback": is_fallback,
                     },
                 ),
                 errors=[],
